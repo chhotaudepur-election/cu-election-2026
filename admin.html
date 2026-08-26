@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard</title>
+    <style>
+        :root { --primary: #1e3a8a; --danger: #dc2626; --dark: #1f2937; --light: #f3f4f6; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background-color: #fca5a5; margin: 0; padding: 20px; }
+        .box { max-width: 550px; margin: 20px auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+        h2, h3 { text-align: center; color: var(--primary); margin-top: 0; }
+        input { padding: 10px; width: 100%; border-radius: 6px; border: 1px solid #ccc; box-sizing: border-box; margin-bottom: 15px; }
+        button { background-color: var(--primary); color: white; border: none; padding: 12px; width: 100%; font-size: 16px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        #dashboard { display: none; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; background: white; }
+        th, td { border: 1px solid #cbd5e1; padding: 10px; text-align: left; }
+        th { background: #fee2e2; }
+        .input-group { display: flex; align-items: center; justify-content: space-between; margin: 10px 0; }
+        .input-group input { width: 100px; margin: 0; }
+        .alert { padding: 10px; background-color: #fee2e2; color: #991b1b; border-radius: 6px; text-align: center; margin-top: 10px; display: none; font-weight: bold; }
+        .result-box { display: none; background: #edf2f7; padding: 20px; border-radius: 8px; text-align: center; font-size: 18px; font-weight: bold; border-left: 5px solid var(--primary); margin-top: 20px; }
+    </style>
+    <script src="https://gstatic.com"></script>
+    <script src="https://gstatic.com"></script>
+</head>
+<body>
+
+<div id="loginScreen" class="box">
+    <h2>🔐 એડમિન લોગીન (Admin Login)</h2>
+    <input type="password" id="adminPassword" placeholder="સિક્રેટ પાસવર્ડ લખો...">
+    <button onclick="checkPassword()">પ્રવેશ કરો</button>
+</div>
+
+<div id="dashboard" class="box">
+    <h2>📊 એડમિન કંટ્રોલ પેનલ</h2>
+    
+    <table>
+        <thead>
+            <tr>
+                <th>ઉમેદવાર નું નામ</th>
+                <th style="text-align: center;">કુલ લાઈવ વોટ</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>હિતેશ રાઠવા</td>
+                <td id="liveHitesh" style="text-align: center; font-weight: bold; font-size: 24px; color: var(--primary);">0</td>
+            </tr>
+            <tr>
+                <td>વિષ્ણુ દેસાઈ</td>
+                <td id="liveVishnu" style="text-align: center; font-weight: bold; font-size: 24px; color: var(--primary);">0</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <!-- Edit/Change Vote -->
+    <div style="margin-top: 25px; padding-top: 15px; border-top: 2px dashed #fca5a5;">
+        <h3>🔄 ભુલ સુધારણા વિભાગ (Edit Votes)</h3>
+        <div class="input-group">
+            <label>હિતેશ રાઠવા ના વોટ: </label>
+            <input type="number" id="editHitesh">
+        </div>
+        <div class="input-group">
+            <label>વિષ્ણુ દેસાઈ ના વોટ: </label>
+            <input type="number" id="editVishnu">
+        </div>
+        <button onclick="updateVotesByAdmin()" style="background-color: var(--danger);">વોટ અપડેટ કરો</button>
+        <div id="adminAlert" class="alert">વોટ બદલાઈ ગયા છે!</div>
+    </div>
+
+    <!-- Clear All Data Button -->
+    <div style="margin-top: 15px;">
+        <button onclick="resetElection()" style="background-color: #7f1d1d;">🚨 આખી ચૂંટણી રીસેટ કરો (Clear All Data)</button>
+    </div>
+
+    <div style="margin-top: 15px;">
+        <button onclick="declareFinalResult()" style="background-color: #4338ca;">📊 ફાઇનલ રીઝલ્ટ જાહેર કરો</button>
+    </div>
+
+    <div id="resultSection" class="result-box">
+        <h3>🎉 ચૂંટણી પરિણામ (Final Result)</h3>
+        <p id="totalVotesText"></p>
+        <p id="hiteshResultText"></p>
+        <p id="vishnuResultText"></p>
+        <h3 id="winnerText" style="color: #0d9488; margin-top: 15px;"></h3>
+    </div>
+</div>
+
+<script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyB9CZckOWyNEOZYhflq-gnQxxNTGtKEX0M",
+      authDomain: "://firebaseapp.com",
+      databaseURL: "https://firebaseio.com",
+      projectId: "chhotaudepur-election",
+      storageBucket: "chhotaudepur-election.firebasestorage.app",
+      messagingSenderId: "1016114938806",
+      appId: "1:1016114938806:web:e079461b969803bf8df717"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+    let currentVotes = { hitesh: 0, vishnu: 0 };
+
+    function checkPassword() {
+        if (document.getElementById('adminPassword').value === "chhota123") { 
+            document.getElementById('loginScreen').style.display = 'none';
+            document.getElementById('dashboard').style.display = 'block';
+            document.body.style.backgroundColor = '#1e3a8a';
+            startLiveTracking(); 
+        } else { alert("❌ ખોટો પાસવર્ડ!"); }
+    }
+
+    function startLiveTracking() {
+        database.ref('election_votes').on('value', (snapshot) => {
+            currentVotes = snapshot.val() || { hitesh: 0, vishnu: 0 };
+            document.getElementById('liveHitesh').innerText = currentVotes.hitesh || 0;
+            document.getElementById('liveVishnu').innerText = currentVotes.vishnu || 0;
+            document.getElementById('editHitesh').value = currentVotes.hitesh || 0;
+            document.getElementById('editVishnu').value = currentVotes.vishnu || 0;
+        });
+    }
+
+    function updateVotesByAdmin() {
+        let hVal = parseInt(document.getElementById('editHitesh').value) || 0;
+        let vVal = parseInt(document.getElementById('editVishnu').value) || 0;
+        database.ref('election_votes').set({ hitesh: hVal, vishnu: vVal });
+        let adminAlert = document.getElementById('adminAlert');
+        adminAlert.style.display = 'block';
+        setTimeout(() => { adminAlert.style.display = 'none'; }, 3000);
+    }
+
+    function resetElection() {
+        if (confirm("🚨 શું તમે સાચે જ આખી ચૂંટણીનો ડેટા અને મોબાઈલ લિસ્ટ ડીલીટ કરવા માંગો છો?")) {
+            database.ref('/').setValue({ election_votes: { hitesh: 0, vishnu: 0 }, voted_users: {} });
+            alert("ચૂંટણીનો બધો ડેટા સાફ થઈ ગયો છે. હવે નવેસરથી વોટિંગ શરૂ થઈ શકશે!");
+        }
+    }
+
+    function declareFinalResult() {
+        let total = (currentVotes.hitesh || 0) + (currentVotes.vishnu || 0);
+        document.getElementById('totalVotesText').innerText = "કુલ પડેલા મતો: " + total;
+        document.getElementById('hiteshResultText').innerText = "હિતેશ રાઠવા: " + (currentVotes.hitesh || 0) + " વોટ";
+        document.getElementById('vishnuResultText').innerText = "વિષ્ણુ દેસાઈ: " + (currentVotes.vishnu || 0) + " વોટ";
+        let winMsg = currentVotes.hitesh > currentVotes.vishnu ? "🏆 વિજેતા: હિતેશ રાઠવા 🎉" : currentVotes.vishnu > currentVotes.hitesh ? "🏆 વિજેતા: વિષ્ણુ દેસાઈ 🎉" : "🤝 પરિણામ: ટાઈ!";
+        document.getElementById('winnerText').innerText = winMsg;
+        document.getElementById('resultSection').style.display = 'block';
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chhotaudepur Mahesul Election</title>
+    <style>
+        :root { --primary: #1e3a8a; --secondary: #0d9488; --dark: #1f2937; --light: #f3f4f6; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background-color: var(--light); margin: 0; padding: 20px; color: var(--dark); }
+        .container { max-width: 500px; margin: 40px auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: var(--primary); margin-bottom: 5px; }
+        .header-sub { text-align: center; font-weight: bold; color: #4b5563; margin-top: 0; margin-bottom: 30px; }
+        .section { border: 1px solid #e5e7eb; padding: 20px; border-radius: 8px; background: #fafafa; margin-bottom: 15px; }
+        .candidate-card { display: flex; justify-content: space-between; align-items: center; background: white; padding: 15px 20px; margin: 12px 0; border-radius: 8px; border: 1px solid #e5e7eb; }
+        input[type="tel"] { width: 100%; padding: 12px; margin: 10px 0; border-radius: 6px; border: 1px solid #ccc; box-sizing: border-box; font-size: 16px; }
+        button { background-color: var(--primary); color: white; border: none; padding: 12px; width: 100%; font-size: 16px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        button.vote-btn { background-color: var(--secondary); width: auto; padding: 10px 20px; }
+        #votingPanel { display: none; }
+        .success-popup { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 35px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); text-align: center; z-index: 1000; }
+        .success-popup .icon { font-size: 70px; color: #10b981; margin-bottom: 15px; }
+        .success-popup .msg { font-size: 22px; font-weight: bold; color: #1f2937; }
+        .overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 999; }
+    </style>
+    <script src="https://gstatic.com"></script>
+    <script src="https://gstatic.com"></script>
+</head>
+<body>
+
+<div class="overlay" id="bgOverlay"></div>
+
+<div class="container">
+    <h1>છોટાઉદેપુર મહેસૂલ કર્મચારી મંડળ</h1>
+    <p class="header-sub">પ્રમુખ પદની ચૂંટણી ૨૦૨૬</p>
+
+    <!-- STEP 1: MOBILE VERIFICATION -->
+    <div class="section" id="authPanel">
+        <h3 style="margin-top: 0; text-align: center;">Voter Verification</h3>
+        <label>મતદારનો ૧૦ આંકડાનો મોબાઈલ નંબર નાખો:</label>
+        <input type="tel" id="voterMobile" placeholder="મોબાઈલ નંબર લખો..." maxlength="10">
+        <button onclick="verifyVoter()">આગળ વધો</button>
+    </div>
+
+    <!-- STEP 2: VOTING PANEL (Hidden by default) -->
+    <div class="section" id="votingPanel">
+        <h2 style="text-align: center; color: var(--dark); margin-top: 0;">🗳️ મતદાન વિભાગ</h2>
+        <p id="welcomeUser" style="text-align: center; font-weight: bold; color: var(--secondary);"></p>
+        
+        <div class="candidate-card">
+            <div><strong>૧. હિતેશ રાઠવા</strong></div>
+            <button class="vote-btn" onclick="castVote('hitesh')">વોટ આપો</button>
+        </div>
+
+        <div class="candidate-card">
+            <div><strong>૨. વિષ્ણુ દેસાઈ</strong></div>
+            <button class="vote-btn" onclick="castVote('vishnu')">વોટ આપો</button>
+        </div>
+    </div>
+</div>
+
+<div class="success-popup" id="successPopup">
+    <div class="icon">✅</div>
+    <div class="msg">તમારો વોટ સફળતાપૂર્વક કાઉન્ટ થઈ ગયો છે!</div>
+</div>
+
+<script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyB9CZckOWyNEOZYhflq-gnQxxNTGtKEX0M",
+      authDomain: "://firebaseapp.com",
+      databaseURL: "https://firebaseio.com",
+      projectId: "chhotaudepur-election",
+      storageBucket: "chhotaudepur-election.firebasestorage.app",
+      messagingSenderId: "1016114938806",
+      appId: "1:1016114938806:web:e079461b969803bf8df717"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+    let verifiedMobile = "";
+
+    function verifyVoter() {
+        let mobile = document.getElementById('voterMobile').value.trim();
+        if (mobile.length !== 10 || isNaN(mobile)) {
+            alert("❌ કૃપા કરીને સાચો ૧૦ આંકડાનો મોબાઈલ નંબર નાખો!");
+            return;
+        }
+
+        // ડેટાબેઝમાં ચેક કરવું કે આ નંબરે વોટ આપ્યો છે કે નહીં
+        database.ref('voted_users/' + mobile).once('value').then((snapshot) => {
+            if (snapshot.exists()) {
+                alert("❌ આ મોબાઈલ નંબર પરથી ઓલરેડી વોટ અપાઈ ગયો છે! એક વ્યક્તિ એક જ વાર વોટ આપી શકે.");
+            } else {
+                verifiedMobile = mobile;
+                document.getElementById('authPanel').style.display = 'none';
+                document.getElementById('votingPanel').style.display = 'block';
+                document.getElementById('welcomeUser').innerText = "નંબર: " + mobile + " (તમે વોટ આપવા માટે પાત્ર છો)";
+            }
+        });
+    }
+
+    function castVote(candidate) {
+        if (!verifiedMobile) return;
+
+        // 1. ઉમેદવારના વોટ કાઉન્ટમાં પ્લસ કરવું
+        database.ref('election_votes/' + candidate).transaction((currentVotes) => {
+            return (currentVotes || 0) + 1;
+        });
+
+        // 2. આ મોબાઈલ નંબરને ડેટાબેઝમાં બ્લોક લિસ્ટ (Voted) માં ઉમેરી દેવો
+        database.ref('voted_users/' + verifiedMobile).set(candidate);
+
+        // Success Popup
+        document.getElementById('bgOverlay').style.display = 'block';
+        document.getElementById('successPopup').style.display = 'block';
+        
+        setTimeout(() => {
+            location.reload(); // વોટ આપ્યા પછી પેજ ઓટોમેટીક રીલોડ થઈ જશે
+        }, 2500);
+    }
+</script>
+</body>
+</html>
